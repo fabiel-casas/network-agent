@@ -1,0 +1,42 @@
+# Example schema for device_inventory.yaml (place at workspace root as device_inventory.yaml)
+network:
+  name: home-network
+  local_dns: 192.168.1.2
+  segments:
+    - trusted
+    - iot
+    - guest
+
+devices:
+  - name: main-router
+    mac: "00:11:22:33:44:55"
+    expected_ip: "192.168.1.1"
+    segment: trusted
+    role: router
+    vendor: ExampleVendor
+    model: "Model-X"
+    critical: true
+    firmware_tracking: enabled
+    current_firmware: "1.4.2"
+
+  - name: pihole-dns
+    mac: "00:11:22:33:44:66"
+    expected_ip: "192.168.1.2"
+    segment: trusted
+    role: dns
+    vendor: Raspberry Pi
+    model: "Raspberry Pi 4"
+    critical: true
+    firmware_tracking: enabled
+    current_firmware: "6.0.0"
+
+  - name: living-room-tv
+    mac: "aa:bb:cc:dd:ee:ff"
+    expected_ip: "192.168.20.10"
+    segment: iot
+    role: smart-tv
+    vendor: ExampleTV
+    model: "OLED-55"
+    critical: false
+    firmware_tracking: disabled
+    current_firmware: "unknown"

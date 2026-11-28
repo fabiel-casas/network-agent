@@ -1,0 +1,88 @@
+# ==============================================================================
+# Secrets, Credentials & Private Keys (NEVER commit)
+# ==============================================================================
+.env
+.env.*
+*.env
+!*.example.env
+!.env.example
+
+secrets/
+credentials/
+*secret*
+*credential*
+*password*
+*passwd*
+*token*
+*.key
+*.pem
+*.crt
+*.cer
+*.p12
+*.pfx
+*.jks
+*.kdbx
+id_rsa*
+id_ed25519*
+id_ecdsa*
+
+# VPN & WireGuard configs (contain private keys / PSKs)
+*.ovpn
+*wireguard*.conf
+wg*.conf
+
+# ==============================================================================
+# Sensitive Local Network Data, Inventories, Scans & Backups
+# ==============================================================================
+# Real device inventory (contains real MACs, IPs, models, and firmware versions)
+device_inventory.yaml
+device_inventory.yml
+device_inventory.md
+device_inventory.json
+
+# Network scan outputs, packet captures, and audit reports
+scans/
+reports/
+audit_reports/
+*.nmap
+*.gnmap
+*.pcap
+*.pcapng
+*.cap
+arp_*.txt
+dhcp_*.txt
+*leases*
+
+# Router / switch / firewall configuration backups & firmware images
+backups/
+*.bak
+*.backup
+*.cfg
+*.conf
+*.bin
+*.img
+*.tar.gz
+*.tgz
+*.zip
+
+# Keep example templates tracked
+!*.example.yaml
+!*.example.yml
+!*.example.md
+!.agents/skills/**/examples/**
+
+# ==============================================================================
+# Logs, OS & Editor Artifacts
+# ==============================================================================
+*.log
+tmp/
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
