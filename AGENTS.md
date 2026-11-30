@@ -30,6 +30,7 @@ Maintain a stable, high-availability, and security-hardened home network. Enforc
 - **Git Hygiene (`.gitignore`):** Always keep real inventories, scan/audit outputs, router backups, `.env` files, keys, and credentials untracked. Never commit sensitive data to GitHub.
 - **Installed Skills:**
   - `network-audit-and-firmware` ([SKILL.md](.agents/skills/network-audit-and-firmware/SKILL.md)) — Use for network discovery, device inventory reconciliation, new-device onboarding proposals, firmware/CVE checks, and security posture quick-checks (on demand or on a recurring schedule).
+  - `network-security-check` ([SKILL.md](.agents/skills/network-security-check/SKILL.md)) — Use for open port audits (LAN vs. WAN exposure), port purpose and risk classification, Docker/Pi-hole hardening checks, UPnP/IPv6 leak checks, and suspicious service/anomaly detection.
 
 ## Communication Style
 

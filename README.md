@@ -11,10 +11,16 @@ A security-first, read-only-by-default AI agent setup for auditing, inventorying
 ├── .gitignore                                                   # Blocks secrets, keys, real inventories, scans, and backups
 └── .agents/
     └── skills/
-        └── network-audit-and-firmware/
-            ├── SKILL.md                                         # 4-step network audit & firmware check workflow
-            └── examples/
-                └── device_inventory.example.yaml                # Schema template for your local device inventory
+        ├── network-audit-and-firmware/
+        │   ├── SKILL.md                                         # 4-step network audit & firmware check workflow
+        │   └── examples/
+        │       └── device_inventory.example.yaml                # Schema template for your local device inventory
+        └── network-security-check/
+            ├── SKILL.md                                         # Open ports, WAN/LAN exposure, Docker/Pi-hole & suspicious service audit
+            ├── references/
+            │   └── port_risk_reference.md                       # Common ports, risk levels, and compromise indicators
+            └── resources/
+                └── report_template.html                         # Offline-first interactive HTML report template (outputs saved to gitignored reports/)
 ```
 
 ## Quick Start
@@ -97,6 +103,8 @@ Ideal if you prefer keeping your internal LAN topology completely offline:
   > *"I see MAC `de:ad:be:ef:00:11` at `192.168.1.47`. Check if it's a randomized MAC or known vendor and draft an inventory entry—do not edit the file yet."*
 - **Firmware & CVE Audit:**
   > *"Check the latest stable firmware and any active CVEs for every device in `device_inventory.yaml` with `firmware_tracking: enabled`."*
+- **Open Ports, Docker/Pi-hole & Suspicious Services Check:**
+  > *"Run the `network-security-check` skill on these `ss -tulpn` and `docker ps` outputs from my Steam Deck, list every open port with its use and potential risk, and flag any suspicious services or WAN exposure."*
 - **Security Hardening Review:**
   > *"Review this router configuration summary against our security policies and list `[CRITICAL]` and `[WARNING]` findings."*
 
