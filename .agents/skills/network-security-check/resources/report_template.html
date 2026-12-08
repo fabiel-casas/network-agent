@@ -282,6 +282,44 @@
     .fw-result.warning { background: var(--warning-bg); color: var(--warning); border: 1px solid rgba(245,158,11,0.35); }
     .fw-result.critical { background: var(--critical-bg); color: var(--critical); border: 1px solid rgba(239,68,68,0.35); }
 
+    /* Router-Specific Step-by-Step UI Guide */
+    details.router-guide {
+      margin-top: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+    details.router-guide summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--accent);
+      list-style: none;
+    }
+    details.router-guide summary::before {
+      content: "▸ ";
+    }
+    details.router-guide[open] summary::before {
+      content: "▾ ";
+    }
+    .router-guide-steps {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 6px;
+      font-size: 0.86rem;
+    }
+    .router-guide-warn {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: var(--warning-bg);
+      color: var(--text);
+      border: 1px solid rgba(245,158,11,0.35);
+      font-size: 0.83rem;
+    }
+
     /* Tables */
     .table-wrap { overflow-x: auto; }
     table {
@@ -434,6 +472,7 @@
       <div class="findings-list">
         <!-- Repeat .finding-card per finding; set data-severity="critical|warning|manual|info" and data-exposure="wan|lan|local" -->
         <!-- IMPORTANT: Reserve "critical" (red) strictly for CONFIRMED active exposures or confirmed vulnerable versions. Use "manual" (purple) for unverified items needing user input/dashboard checks. -->
+        <!-- For router findings/manual checks, embed <details class="router-guide" open> with researched exact menu paths & toggle values for the detected router model. -->
         {{FINDING_CARDS}}
       </div>
     </section>

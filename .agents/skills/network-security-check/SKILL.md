@@ -55,9 +55,11 @@ Before running the scan or generating the final HTML report, check what context 
 
 > **Severity Discipline (Strict Rule):** Reserve red **`[CRITICAL]`** strictly for **confirmed** active security exposures (e.g., confirmed WAN port forwarding, confirmed unpatched CVE on a verified version, Telnet, exposed Docker API `2375`). Never label an unverified item or manual dashboard check as red `[CRITICAL]`—use **`[MANUAL CHECK]`** (purple badge in HTML) instead.
 
-### Step 1: Perimeter & WAN Exposure Check (Highest Priority)
+### Step 1: Perimeter, Router Identification & WAN Exposure Check (Highest Priority)
 
-Determine whether any internal service is reachable from the **public internet** (WAN), distinguishing this clearly from LAN-only listeners:
+First, **identify the exact router vendor, model, and firmware family** automatically (from `device_inventory.yaml`, gateway hostname, MAC OUI, HTTP/HTTPS banners, or UPnP `rootDesc.xml`) and **research the exact official admin UI menu paths and toggle names** for that specific router model (matching the user's UI language when known, e.g. English/Spanish). Every router-related finding, manual check, or remediation item in the report **must** include exact click-by-click menu paths, exact toggle names, target values (`On`/`Off`/`Yes`/`No`), and explicit safety warnings for similarly named toggles (e.g., warning never to disable main `Enable WAN` internet when checking `Web Access from WAN`).
+
+Next, determine whether any internal service is reachable from the **public internet** (WAN), distinguishing this clearly from LAN-only listeners:
 
 1. **IPv4 Inbound Exposure:**
    - Verify router **Port Forwarding / Virtual Server** and **DMZ** are completely empty/disabled.
@@ -131,6 +133,7 @@ Produce **both** a concise Markdown summary in chat **and** an interactive, self
   - **Executive KPI Summary Cards** (Overall Posture badge, WAN Exposure Verdict, Open Ports count, Confirmed Critical/Warning counts, and separate Manual Check / Suspicious counts).
   - **Interactive Filter Bar & Live Search** (filter by `Critical`, `Warning`, `Manual Check`, `Info`, `WAN Only`, `LAN Only`, or search by port/host/service/risk) plus Dark/Light mode toggle and Print/PDF layout.
   - **Categorized Findings Cards** (confirmed `[CRITICAL]` & `[WARNING]` first, followed by calm purple `[MANUAL CHECK]` cards for items needing user input, and `[INFO]` verified-pass cards—each showing *What was found*, *Why it matters*, and *Recommended next step*).
+  - **Router-Specific Step-by-Step Guide Blocks (`<details class="router-guide">`):** Embedded directly inside every router finding and `[MANUAL CHECK]` card, tailored dynamically to the detected router model (researched automatically from vendor docs) with exact menu paths (in the user's UI language when known), exact toggle names, target values, and do-not-touch safety warnings—eliminating back-and-forth manual lookups.
   - **Interactive Offline Firmware Validator (inside `[MANUAL CHECK]` firmware cards):** Whenever a device's exact firmware build cannot be read over the LAN, embed a `.fw-validator` widget (`data-device`, `data-latest`, `data-min-safe`) so the user can paste their current version directly into the HTML page and immediately see whether it is **Up to Date**, has a **Minor Update Available**, or is **Outdated (CVE Risk)**—updating the card badge and top KPI counters live with zero external network calls.
   - **Open Ports & Risk Matrix Table** with color-coded Exposure (`WAN`, `LAN`, `Local`) and Severity badges.
   - **Suspicious Services & Network Anomalies Panel** (or an explicit all-clear banner noting any unscanned blind spots).
@@ -151,6 +154,7 @@ Before finalizing the report, verify:
 - WAN exposure was clearly distinguished from LAN-only and localhost-only bindings.
 - Every listed open port includes its **purpose/use**, **potential risk**, and **severity**.
 - Every `[CRITICAL]` and `[WARNING]` finding is based on verified evidence (unverified items/dashboard checks use `[MANUAL CHECK]`, never red `[CRITICAL]`) and includes **What was found**, **Why it matters**, and **Recommended next step**.
+- Every router-related finding or `[MANUAL CHECK]` includes researched, model-specific click-by-click UI menu paths, exact toggle values, and safety caveats (e.g. warning against disabling main WAN internet).
 - The interactive HTML report was generated in gitignored `reports/` with **zero external CDN/network dependencies** and clean, properly escaped HTML.
 - No state-changing actions (firewall edits, port blocks, container stops, router reboots) were executed without explicit user confirmation.
 - No sensitive data (usernames, passwords, Wi-Fi PSKs, API tokens, private keys, or raw unredacted router backups) was written into the HTML report, repository files, or chat output.
