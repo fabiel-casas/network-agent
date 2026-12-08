@@ -20,6 +20,8 @@
       --info-bg: rgba(56, 189, 248, 0.14);
       --ok: #22c55e;
       --ok-bg: rgba(34, 197, 94, 0.14);
+      --manual: #a78bfa;
+      --manual-bg: rgba(167, 139, 250, 0.15);
       --accent: #6366f1;
       --radius: 12px;
       --shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
@@ -36,6 +38,8 @@
       --warning-bg: rgba(245, 158, 11, 0.12);
       --info-bg: rgba(14, 165, 233, 0.12);
       --ok-bg: rgba(34, 197, 94, 0.12);
+      --manual: #6d28d9;
+      --manual-bg: rgba(109, 40, 217, 0.1);
       --shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
     }
 
@@ -152,6 +156,7 @@
     .badge-warning  { color: var(--warning);  background: var(--warning-bg);  border: 1px solid rgba(245,158,11,0.35); }
     .badge-info     { color: var(--info);     background: var(--info-bg);     border: 1px solid rgba(56,189,248,0.35); }
     .badge-ok       { color: var(--ok);       background: var(--ok-bg);       border: 1px solid rgba(34,197,94,0.35); }
+    .badge-manual   { color: var(--manual);   background: var(--manual-bg);   border: 1px solid rgba(167,139,250,0.4); }
     .badge-wan      { color: #fff; background: var(--critical); }
     .badge-lan      { color: var(--warning); background: var(--warning-bg); border: 1px solid rgba(245,158,11,0.35); }
     .badge-local    { color: var(--ok); background: var(--ok-bg); border: 1px solid rgba(34,197,94,0.35); }
@@ -220,6 +225,7 @@
     .finding-card[data-severity="critical"] { border-left-color: var(--critical); }
     .finding-card[data-severity="warning"]  { border-left-color: var(--warning); }
     .finding-card[data-severity="info"]     { border-left-color: var(--info); }
+    .finding-card[data-severity="manual"]   { border-left-color: var(--manual); }
 
     .finding-header {
       display: flex;
@@ -236,6 +242,45 @@
       font-size: 0.9rem;
     }
     .finding-body strong { color: var(--text); }
+
+    /* Interactive Firmware Validator Widget */
+    .fw-validator {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: grid;
+      gap: 8px;
+    }
+    .fw-validator-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .fw-input {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      min-width: 240px;
+      flex: 1 1 240px;
+    }
+    .fw-input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .fw-result {
+      font-size: 0.86rem;
+      padding: 8px 10px;
+      border-radius: 7px;
+      display: none;
+    }
+    .fw-result.show { display: block; }
+    .fw-result.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid rgba(34,197,94,0.35); }
+    .fw-result.warning { background: var(--warning-bg); color: var(--warning); border: 1px solid rgba(245,158,11,0.35); }
+    .fw-result.critical { background: var(--critical-bg); color: var(--critical); border: 1px solid rgba(239,68,68,0.35); }
 
     /* Tables */
     .table-wrap { overflow-x: auto; }
@@ -363,9 +408,9 @@
         <div class="kpi-sub">{{OPEN_PORTS_BREAKDOWN}}</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Findings &amp; Anomalies</div>
-        <div class="kpi-value">{{CRITICAL_COUNT}} Critical / {{WARNING_COUNT}} Warning</div>
-        <div class="kpi-sub">{{SUSPICIOUS_COUNT}} suspicious services flagged</div>
+        <div class="kpi-label">Findings &amp; Manual Checks</div>
+        <div class="kpi-value" id="kpiSeverityCounts">{{CRITICAL_COUNT}} Critical / {{WARNING_COUNT}} Warning</div>
+        <div class="kpi-sub"><span id="kpiManualCount">{{MANUAL_COUNT}}</span> manual check(s) &bull; {{SUSPICIOUS_COUNT}} suspicious services</div>
       </div>
     </div>
 
@@ -375,6 +420,7 @@
         <button type="button" class="filter-btn active" data-filter="all">All</button>
         <button type="button" class="filter-btn" data-filter="critical">Critical</button>
         <button type="button" class="filter-btn" data-filter="warning">Warning</button>
+        <button type="button" class="filter-btn" data-filter="manual">Manual Check</button>
         <button type="button" class="filter-btn" data-filter="info">Info</button>
         <button type="button" class="filter-btn" data-exposure="wan">WAN Only</button>
         <button type="button" class="filter-btn" data-exposure="lan">LAN Only</button>
@@ -386,7 +432,8 @@
     <section id="findings-section">
       <h2>Action Required &amp; Findings</h2>
       <div class="findings-list">
-        <!-- Repeat .finding-card per finding; set data-severity="critical|warning|info" and data-exposure="wan|lan|local" -->
+        <!-- Repeat .finding-card per finding; set data-severity="critical|warning|manual|info" and data-exposure="wan|lan|local" -->
+        <!-- IMPORTANT: Reserve "critical" (red) strictly for CONFIRMED active exposures or confirmed vulnerable versions. Use "manual" (purple) for unverified items needing user input/dashboard checks. -->
         {{FINDING_CARDS}}
       </div>
     </section>
@@ -500,6 +547,96 @@
       });
 
       searchBox.addEventListener("input", applyFilters);
+
+      // Interactive client-side Firmware Version Validator (100% offline, zero external calls)
+      function parseVersionTuple(str) {
+        const cleaned = (str || "").trim().replace(/-g[0-9a-f]+$/i, "");
+        const nums = cleaned.match(/\d+/g);
+        return nums ? nums.map((n) => parseInt(n, 10)) : null;
+      }
+
+      function compareVersions(inputStr, targetStr) {
+        const a = parseVersionTuple(inputStr);
+        const b = parseVersionTuple(targetStr);
+        if (!a || !b) return null;
+        // If user pasted only the trailing build number (e.g. "24447"), compare against target's final build segment
+        if (a.length === 1 && b.length > 1) {
+          return a[0] - b[b.length - 1];
+        }
+        // If user pasted short branch+build (e.g. "388_24447"), compare last 2 segments
+        if (a.length === 2 && b.length >= 2) {
+          for (let i = 0; i < 2; i++) {
+            const diff = a[i] - b[b.length - 2 + i];
+            if (diff !== 0) return diff;
+          }
+          return 0;
+        }
+        const len = Math.max(a.length, b.length);
+        for (let i = 0; i < len; i++) {
+          const diff = (a[i] || 0) - (b[i] || 0);
+          if (diff !== 0) return diff;
+        }
+        return 0;
+      }
+
+      function recalcFindingKpis() {
+        const cards = document.querySelectorAll("#findings-section .finding-card");
+        let crit = 0, warn = 0, manual = 0;
+        cards.forEach((c) => {
+          const s = (c.dataset.severity || "").toLowerCase();
+          if (s === "critical") crit++;
+          else if (s === "warning") warn++;
+          else if (s === "manual") manual++;
+        });
+        const sevEl = document.getElementById("kpiSeverityCounts");
+        const manEl = document.getElementById("kpiManualCount");
+        if (sevEl) sevEl.textContent = crit + " Critical / " + warn + " Warning";
+        if (manEl) manEl.textContent = String(manual);
+      }
+
+      document.querySelectorAll(".fw-validator").forEach((box) => {
+        const input = box.querySelector(".fw-input");
+        const btn = box.querySelector(".fw-validate-btn");
+        const resultEl = box.querySelector(".fw-result");
+        const card = box.closest(".finding-card");
+        const latest = box.dataset.latest || "";
+        const minSafe = box.dataset.minSafe || latest;
+        const device = box.dataset.device || "Device";
+
+        function runValidation() {
+          const val = (input.value || "").trim();
+          if (!val || !parseVersionTuple(val)) {
+            resultEl.className = "fw-result show warning";
+            resultEl.textContent = "Please paste a valid version string (for example: " + latest + ").";
+            return;
+          }
+          const cmpLatest = compareVersions(val, latest);
+          const cmpSafe = compareVersions(val, minSafe);
+          const sevBadge = card ? card.querySelector(".js-sev-badge") : null;
+
+          if (cmpLatest >= 0) {
+            resultEl.className = "fw-result show ok";
+            resultEl.textContent = "Up to date: " + device + " version " + val + " matches or exceeds the latest known stable release (" + latest + ").";
+            if (card) card.dataset.severity = "info";
+            if (sevBadge) { sevBadge.className = "badge badge-ok js-sev-badge"; sevBadge.textContent = "Up to Date"; }
+          } else if (cmpSafe >= 0) {
+            resultEl.className = "fw-result show warning";
+            resultEl.textContent = "Minor update available: " + val + " meets the minimum security baseline (" + minSafe + "), but a newer stable build (" + latest + ") exists.";
+            if (card) card.dataset.severity = "warning";
+            if (sevBadge) { sevBadge.className = "badge badge-warning js-sev-badge"; sevBadge.textContent = "Update Available"; }
+          } else {
+            resultEl.className = "fw-result show critical";
+            resultEl.textContent = "Outdated firmware: " + val + " is older than the minimum patched baseline (" + minSafe + "). Back up your config outside Git and update to " + latest + " off-hours.";
+            if (card) card.dataset.severity = "critical";
+            if (sevBadge) { sevBadge.className = "badge badge-critical js-sev-badge"; sevBadge.textContent = "Critical — Update Needed"; }
+          }
+          recalcFindingKpis();
+          applyFilters();
+        }
+
+        if (btn) btn.addEventListener("click", runValidation);
+        if (input) input.addEventListener("keydown", (e) => { if (e.key === "Enter") runValidation(); });
+      });
     })();
   </script>
 </body>

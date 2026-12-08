@@ -46,13 +46,22 @@ Consult [port_risk_reference.md](./references/port_risk_reference.md) when class
 
 ## Execution Workflow
 
+### Step 0: Pre-Flight Context Intake (Avoid Blind Spots & False Alarms)
+
+Before running the scan or generating the final HTML report, check what context is already known (e.g., from `device_inventory.yaml` or prior messages). If any key non-secret inputs are missing that cannot be observed via unauthenticated LAN probes, **briefly ask the user beforehand** (or allow them to skip and mark those items as **`[MANUAL CHECK]`**—never red `[CRITICAL]`):
+- **Router model & exact firmware build** (e.g., `3.0.0.4.388_XXXXX`) so CVE checks are verified instead of guessed.
+- **Self-hosted server IP & status** (e.g., Debian Steam Deck IP / whether it's awake and reachable via SSH key).
+- **Router UI perimeter settings** not observable from LAN (Port Forwarding/DMZ empty, Remote WAN Management off, IPv6 inbound firewall enabled).
+
+> **Severity Discipline (Strict Rule):** Reserve red **`[CRITICAL]`** strictly for **confirmed** active security exposures (e.g., confirmed WAN port forwarding, confirmed unpatched CVE on a verified version, Telnet, exposed Docker API `2375`). Never label an unverified item or manual dashboard check as red `[CRITICAL]`—use **`[MANUAL CHECK]`** (purple badge in HTML) instead.
+
 ### Step 1: Perimeter & WAN Exposure Check (Highest Priority)
 
 Determine whether any internal service is reachable from the **public internet** (WAN), distinguishing this clearly from LAN-only listeners:
 
 1. **IPv4 Inbound Exposure:**
    - Verify router **Port Forwarding / Virtual Server** and **DMZ** are completely empty/disabled.
-   - Verify **UPnP** and **NAT-PMP/PCP** are disabled (so no app or container can silently open WAN ports).
+   - Verify **UPnP** and **NAT-PMP/PCP** are disabled. **Always inspect `rootDesc.xml` `<serviceList>` before flagging UPnP as `[CRITICAL]`:** only flag `[CRITICAL]` if `WANIPConnection` or `WANPPPConnection` (port-mapping control) is advertised; if only LAN-only QoS/media services (such as `urn:nvidia-com:service:GeForceNow:1`) are present, classify as `[INFO]` (LAN-only, optional hygiene).
    - Verify **Remote WAN Management** (HTTP/HTTPS/SSH/Telnet on WAN), **AiCloud**, and unauthenticated **DDNS** exposures are off.
    - Check whether the ISP uses **CGNAT** vs. a public routable IPv4 address (note: never rely on CGNAT as a security control).
 2. **IPv6 Inbound Exposure (Often Missed!):**
@@ -119,9 +128,10 @@ Produce **both** a concise Markdown summary in chat **and** an interactive, self
 - Save it inside the gitignored `reports/` directory at the workspace root using the naming convention:
   `reports/security-check-YYYY-MM-DD-HHMM.html`
 - The HTML report must organize and categorize all findings for clear UX, including:
-  - **Executive KPI Summary Cards** (Overall Posture badge, WAN Exposure Verdict, Open Ports count, Critical/Warning/Suspicious counts).
-  - **Interactive Filter Bar & Live Search** (filter by `Critical`, `Warning`, `Info`, `WAN Only`, `LAN Only`, or search by port/host/service/risk) plus Dark/Light mode toggle and Print/PDF layout.
-  - **Categorized Findings Cards** (`[CRITICAL]` & `[WARNING]` first, each showing *What was found*, *Why it matters*, and *Recommended next step*).
+  - **Executive KPI Summary Cards** (Overall Posture badge, WAN Exposure Verdict, Open Ports count, Confirmed Critical/Warning counts, and separate Manual Check / Suspicious counts).
+  - **Interactive Filter Bar & Live Search** (filter by `Critical`, `Warning`, `Manual Check`, `Info`, `WAN Only`, `LAN Only`, or search by port/host/service/risk) plus Dark/Light mode toggle and Print/PDF layout.
+  - **Categorized Findings Cards** (confirmed `[CRITICAL]` & `[WARNING]` first, followed by calm purple `[MANUAL CHECK]` cards for items needing user input, and `[INFO]` verified-pass cards—each showing *What was found*, *Why it matters*, and *Recommended next step*).
+  - **Interactive Offline Firmware Validator (inside `[MANUAL CHECK]` firmware cards):** Whenever a device's exact firmware build cannot be read over the LAN, embed a `.fw-validator` widget (`data-device`, `data-latest`, `data-min-safe`) so the user can paste their current version directly into the HTML page and immediately see whether it is **Up to Date**, has a **Minor Update Available**, or is **Outdated (CVE Risk)**—updating the card badge and top KPI counters live with zero external network calls.
   - **Open Ports & Risk Matrix Table** with color-coded Exposure (`WAN`, `LAN`, `Local`) and Severity badges.
   - **Suspicious Services & Network Anomalies Panel** (or an explicit all-clear banner noting any unscanned blind spots).
   - **Categorized Hardening Checklists** split into *Router & WAN Perimeter*, *Docker & Pi-hole Security*, and *Linux / Host Baseline*.
@@ -140,7 +150,7 @@ Alongside the HTML report link, present a brief structured summary in chat conta
 Before finalizing the report, verify:
 - WAN exposure was clearly distinguished from LAN-only and localhost-only bindings.
 - Every listed open port includes its **purpose/use**, **potential risk**, and **severity**.
-- Every `[CRITICAL]` and `[WARNING]` finding includes **What was found**, **Why it matters**, and **Recommended next step**.
+- Every `[CRITICAL]` and `[WARNING]` finding is based on verified evidence (unverified items/dashboard checks use `[MANUAL CHECK]`, never red `[CRITICAL]`) and includes **What was found**, **Why it matters**, and **Recommended next step**.
 - The interactive HTML report was generated in gitignored `reports/` with **zero external CDN/network dependencies** and clean, properly escaped HTML.
 - No state-changing actions (firewall edits, port blocks, container stops, router reboots) were executed without explicit user confirmation.
 - No sensitive data (usernames, passwords, Wi-Fi PSKs, API tokens, private keys, or raw unredacted router backups) was written into the HTML report, repository files, or chat output.
