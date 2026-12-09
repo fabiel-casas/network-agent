@@ -40,10 +40,20 @@ device_inventory.yml
 device_inventory.md
 device_inventory.json
 
+# Local-only network topology maps (used as private local agent context)
+network_map.md
+network_map.yaml
+network_map.yml
+network_map.json
+network_map.html
+maps/
+
 # Network scan outputs, packet captures, and audit reports
 scans/
 reports/
 audit_reports/
+*security-check*.html
+*network-map*.html
 *.nmap
 *.gnmap
 *.pcap

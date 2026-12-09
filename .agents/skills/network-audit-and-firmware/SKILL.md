@@ -64,26 +64,28 @@ For every **Unknown / Unregistered** device:
 
 ## Output Format
 
-Produce a concise, structured report with the following four sections:
+Produce **both** an interactive, visual HTML report **and** a concise Markdown summary in chat:
 
-1. **Executive Summary**
-   - Total active devices, matched/changed/unknown counts, offline critical infrastructure count, and critical firmware update count.
-2. **Action Required**
-   - List all `[CRITICAL]` items first, followed by `[WARNING]` items.
-   - For every issue, explicitly include:
-     - **What was found**
-     - **Why it matters**
-     - **Recommended next step**
-3. **New Devices to Register**
-   - Pre-formatted YAML snippets ready to paste into `device_inventory.yaml`, noting vendor OUI and whether the MAC is locally administered (randomized).
-4. **Firmware Status Table**
-   - Markdown table with columns:
-     `Device | Current | Latest Stable | Priority | Release Notes Link`
+### 1. Visual Interactive HTML Report (Required Artifact)
+- Save a single, **offline-first, self-contained HTML file** (zero external CDNs, fonts, or network calls) to gitignored `reports/network-audit-YYYY-MM-DD-HHMM.html`.
+- Include rich visual elements for easy understanding:
+  - **KPI Summary Cards** (Total active devices, matched/changed/unknown counts, offline critical count, critical firmware updates count).
+  - **Inline SVG Charts & Graphs:** Device Reconciliation breakdown chart (Matched vs. Changed vs. Unknown vs. Offline Critical) and Firmware Health chart (Up to Date vs. Warning vs. Critical CVE), plus segment distribution.
+  - **Visual Network & Inventory Diagram:** Inline SVG summary diagram grouping critical infrastructure vs. workstations/IoT/unknown devices.
+  - **Interactive Controls:** Severity/category filter buttons, live search, Dark/Light theme toggle, copy-friendly YAML onboarding cards for new devices, and Print/PDF layout.
+- Provide a clickable `file://` link to the HTML report in chat.
+
+### 2. Concise Chat Summary (Markdown)
+1. **Executive Summary** (Total active devices, unknown count, critical updates count, and clickable link to `reports/network-audit-YYYY-MM-DD-HHMM.html`).
+2. **Action Required** (`[CRITICAL]` & `[WARNING]` items first, each with **What was found**, **Why it matters**, and **Recommended next step**).
+3. **New Devices to Register** (Pre-formatted YAML snippets noting vendor OUI and whether the MAC is locally administered/randomized).
+4. **Firmware Status Table** (`Device | Current | Latest Stable | Priority | Release Notes Link`).
 
 ## Validation Checklist
 
 Before finalizing the report, verify:
 - Every discovered MAC was normalized and checked against the inventory.
 - Every `[CRITICAL]` and `[WARNING]` finding includes **What was found**, **Why it matters**, and **Recommended next step**.
+- The interactive HTML report was generated in gitignored `reports/` with inline SVG charts/diagrams and **zero external CDN/network dependencies**.
 - No state-changing actions (inventory edits, MAC blocks, firewall edits, reboots, or firmware updates) were performed without explicit user approval.
-- No sensitive data (usernames, passwords, tokens, keys, or secrets) was written into any repository file or YAML snippet.
+- No sensitive data (usernames, passwords, tokens, keys, or secrets) was written into the HTML report, repository files, or YAML snippets.

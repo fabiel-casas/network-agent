@@ -15,6 +15,8 @@ A security-first, read-only-by-default AI agent setup for auditing, inventorying
         │   ├── SKILL.md                                         # 4-step network audit & firmware check workflow
         │   └── examples/
         │       └── device_inventory.example.yaml                # Schema template for your local device inventory
+        ├── network-map/
+        │   └── SKILL.md                                         # Local-only network topology map & Mermaid context generator (gitignored)
         └── network-security-check/
             ├── SKILL.md                                         # Open ports, WAN/LAN exposure, Docker/Pi-hole & suspicious service audit
             ├── references/
@@ -104,7 +106,9 @@ Ideal if you prefer keeping your internal LAN topology completely offline:
 - **Firmware & CVE Audit:**
   > *"Check the latest stable firmware and any active CVEs for every device in `device_inventory.yaml` with `firmware_tracking: enabled`."*
 - **Open Ports, Docker/Pi-hole & Suspicious Services Check:**
-  > *"Run the `network-security-check` skill on these `ss -tulpn` and `docker ps` outputs from my Steam Deck, list every open port with its use and potential risk, and flag any suspicious services or WAN exposure."*
+  > *"Run the `network-security-check` skill on these `ss -tulpn` and `docker ps` outputs from my server, list every open port with its use and potential risk, and generate an interactive HTML report."*
+- **Network Topology Map (Local Context):**
+  > *"Run the `network-map` skill to build my local gitignored `network_map.md` topology diagram and visual map."*
 - **Security Hardening Review:**
   > *"Review this router configuration summary against our security policies and list `[CRITICAL]` and `[WARNING]` findings."*
 
@@ -113,6 +117,6 @@ Ideal if you prefer keeping your internal LAN topology completely offline:
 ## Security & Git Hygiene
 
 - **Zero Secrets Policy:** Never store usernames, passwords, Wi-Fi PSKs, API keys, SSH/VPN private keys, or router config backups in this repository. Use an external password manager or local secret store outside Git.
-- **Local-Only Inventory:** `device_inventory.yaml`, scan dumps (`*.nmap`, `*.pcap*`, `scans/`, `reports/`), `.env*`, keys, and router backups are gitignored in `.gitignore` so real LAN details are never pushed to GitHub.
+- **Local-Only Private Artifacts:** `device_inventory.yaml`, local topology maps (`network_map.*`, `maps/`), generated HTML/scan reports (`reports/`, `scans/`, `*.nmap`, `*.pcap*`), `.env*`, keys, and router backups are gitignored in `.gitignore` so real LAN details are never pushed to GitHub.
 - **Human-in-the-Loop:** The agent operates read-only by default and will ask for explicit approval (plus a verified config backup and off-hours maintenance window) before any disruptive or state-changing action.
 - **Cloud LLM Privacy Tip:** When using hosted models (Claude, ChatGPT, Copilot, Gemini), avoid pasting credentials, private keys, or raw router backups into chat sessions.
