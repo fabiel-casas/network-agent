@@ -114,7 +114,7 @@ Scan for indicators of compromise, unwanted background software, or risky networ
 3. **Network-Wide Hygiene & Risk Checks:**
    - **Rogue DHCP / DNS Servers:** Ensure only the designated router (or Pi-hole) serves DHCP and no unauthorized DNS server is advertising on the LAN.
    - **Wi-Fi & Segmentation:** Flag WEP, WPA/TKIP, or open networks (require WPA3 or WPA2-AES). Flag flat networks where untrusted IoT/guest devices can reach admin ports on routers, NAS, or Pi-hole.
-   - **Unrecognized Devices & Outdated Firmware:** Cross-reference active hosts against `device_inventory.yaml` and recommend running `network-audit-and-firmware` if unknown MACs or unpatched router/server firmware are suspected.
+   - **Unrecognized Devices, Friendly Naming & Outdated Firmware:** Cross-reference active hosts against `device_inventory.yaml`. Before labeling a device in the report, resolve its most common consumer product name by correlating Pi-hole/local DNS query logs, DHCP reverse DNS hostnames, and service banners (avoiding cryptic OEM Wi-Fi chipmaker names like *Hunan FN-Link* or *Espressif* as primary labels when the real product can be identified). Recommend running `network-audit-and-firmware` if unknown MACs or unpatched router/server firmware are suspected.
 
 ### Step 5: Safe Remediation Plan (Human-in-the-Loop)
 

@@ -39,12 +39,16 @@ Periodically scan the local network, reconcile active devices against the regist
    - **Unknown / Unregistered:** MAC address not present in the inventory.
    - **Offline (Critical Only):** Infrastructure devices (router, APs, DNS server, NAS) marked `critical: true` that did not respond.
 
-### Step 2: New Device Onboarding Proposal
+### Step 2: New Device Identification & Onboarding Proposal
 
 For every **Unknown / Unregistered** device:
-1. Identify the hardware vendor via MAC OUI lookup.
-2. Check whether the MAC is **locally administered** (randomized MAC commonly used by iOS, Android, macOS, or Windows): inspect the second hex digit of the first octet—if it is `2`, `6`, `a`, or `e` (bit 1 set), flag it as a randomized/private MAC.
-3. **Do not auto-register or block the device.** Draft a ready-to-paste YAML entry matching [device_inventory.example.yaml](./examples/device_inventory.example.yaml) and ask the user whether to **register** it in `device_inventory.yaml` or **quarantine/block** it (with a change plan if blocking).
+1. **Resolve a Clear, Common Human-Readable Name (Avoid Cryptic Chipmaker Names):**
+   - Identify hardware vendor via MAC OUI lookup and check whether the MAC is **locally administered** (randomized MAC commonly used by iOS, Android, macOS, or Windows: second hex digit of first octet is `2`, `6`, `a`, or `e`).
+   - Whenever the MAC OUI points to a generic OEM Wi-Fi chipmaker (e.g., *Hunan FN-Link*, *Espressif*, *Realtek*, *AzureWave*, *Tuya*, *Murata*) or a randomized MAC, **correlate read-only clues before naming the device**:
+     - Check **Pi-hole / local DNS query logs** for that IP (e.g., `*.ecouser.net` → **Ecovacs Deebot Robot Vacuum**, `*.roborock.*` → **Roborock Vacuum**, `*.samsungcloud.*` → **Samsung Smart TV**).
+     - Check **DHCP / reverse DNS hostnames** (`dig @<gateway> -x <ip>`) and **service banners/ports** (e.g., `AirTunes` + Samsung OUI → **Samsung Smart TV**).
+   - Always label devices using their **most common, recognizable consumer product name** (e.g., `Ecovacs Deebot Robot Vacuum`, `Samsung Smart TV`, `iPhone`) as the primary label, keeping raw OEM Wi-Fi chipmaker names only as secondary technical metadata.
+2. **Do not auto-register or block the device.** Draft a ready-to-paste YAML entry matching [device_inventory.example.yaml](./examples/device_inventory.example.yaml) using the common product name and ask the user to confirm whether to **register** it in `device_inventory.yaml` or **quarantine/block** it (with a change plan if blocking).
 
 ### Step 3: Firmware & Security Patch Check
 
