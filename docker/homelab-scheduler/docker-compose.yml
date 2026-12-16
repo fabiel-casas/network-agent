@@ -1,0 +1,68 @@
+services:
+  # ----------------------------------------------------------------------------
+  # 1. Reusable Scheduled Task Runner (0 listening ports, no docker.sock)
+  # ----------------------------------------------------------------------------
+  homelab-scheduler:
+    build: .
+    container_name: homelab-scheduler
+    restart: unless-stopped
+    # Host network is used ONLY (zero listening ports) so read-only LAN scans can
+    # see real kernel ARP MAC addresses and reach loopback-only llama.cpp (127.0.0.1:8080)
+    # without exposing llama.cpp to the LAN.
+    network_mode: host
+    privileged: false
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TZ=${TZ:-Europe/Amsterdam}
+      - LLM_BASE_URL=${LLM_BASE_URL:-http://127.0.0.1:8080}
+      - CONTEXT_DIR=/app/context
+      - SKILLS_DIR=/app/skills
+      - INVENTORY_PATH=/app/config/device_inventory.yaml
+      - PIHOLE_DB_PATH=/pihole/pihole-FTL.db
+      - REPORTS_DIR=/data/reports
+      - STATE_DIR=/data/state
+      - NOTIFY_ENV_PATH=/app/config/notify.env
+    volumes:
+      - ./config/crontab:/app/config/crontab:ro
+      - ./config/device_inventory.yaml:/app/config/device_inventory.yaml:ro
+      - ./config/network_map.md:/app/context/network_map.md:ro
+      - ./config/notify.env:/app/config/notify.env:ro
+      - ${REPO_DIR}/AGENTS.md:/app/context/AGENTS.md:ro
+      - ${REPO_DIR}/.agents/skills:/app/skills:ro
+      - ${REPO_DIR}/docker/homelab-scheduler/jobs:/app/jobs:ro
+      - ${PIHOLE_ETC_DIR}:/pihole:ro
+      - ./data/reports:/data/reports:rw
+      - ./data/state:/data/state:rw
+
+  # ----------------------------------------------------------------------------
+  # 2. LAN-Only Read-Only HTML Report Viewer (reachable ONLY on home Wi-Fi)
+  # ----------------------------------------------------------------------------
+  report-viewer:
+    build: .
+    container_name: report-viewer
+    restart: unless-stopped
+    read_only: true
+    privileged: false
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # Bound strictly to your server's reserved LAN IP (never 0.0.0.0, zero WAN forwarding)
+      - "${SERVER_LAN_IP:-127.0.0.1}:${VIEWER_PORT:-8090}:8090"
+    command:
+      [
+        "python3",
+        "/app/viewer/report_viewer.py",
+        "--bind",
+        "0.0.0.0",
+        "--allow-container-bind",
+        "--port",
+        "8090",
+        "--directory",
+        "/reports",
+      ]
+    volumes:
+      - ${REPO_DIR}/docker/homelab-scheduler/viewer:/app/viewer:ro
+      - ./data/reports:/reports:ro

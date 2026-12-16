@@ -1,0 +1,11 @@
+# ==============================================================================
+# Homelab Scheduler Crontab (supercronic format: MIN HOUR DOM MON DOW COMMAND)
+# ==============================================================================
+# Runs inside the container in the TZ configured in .env.
+# To add a new recurring job:
+#   1. Create jobs/<your-job>/run.sh (copy jobs/_template/run.sh)
+#   2. Add a schedule line below
+#   3. Restart: docker compose restart homelab-scheduler
+
+# Weekly Home Network Audit & Security Check — Every Saturday at 08:00 AM
+0 8 * * 6 /app/jobs/network-weekly/run.sh

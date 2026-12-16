@@ -48,10 +48,16 @@ network_map.json
 network_map.html
 maps/
 
-# Network scan outputs, packet captures, and audit reports
+# Scan outputs, packet captures, and audit reports
 scans/
 reports/
 audit_reports/
+docker/homelab-scheduler/data/
+docker/homelab-scheduler/skills/
+docker/homelab-scheduler/config/crontab
+docker/homelab-scheduler/config/device_inventory.yaml
+docker/homelab-scheduler/config/network_map.md
+docker/homelab-scheduler/config/notify.env
 *security-check*.html
 *network-map*.html
 *.nmap
@@ -96,3 +102,4 @@ Thumbs.db
 *~
 .vscode/
 .idea/
+docker/homelab-scheduler/config/notify.example.env
