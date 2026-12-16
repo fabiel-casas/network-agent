@@ -64,6 +64,24 @@ To keep `AGENTS.md`, `.agents/skills/`, `jobs/`, and `viewer/` automatically up 
 
 ---
 
+## 1-File-Per-Device Inventory & One-Click Web Actions
+
+Your home server stores the authoritative device inventory under `config/inventory/` with **one YAML file per device** (zero write conflicts, zero container restarts needed when adding devices):
+
+```text
+config/inventory/
+├── network.yaml         # Subnet, gateway, local DNS
+├── devices/*.yaml       # 1 file per registered device
+└── ignored/*.yaml       # 1 file per ignored MAC
+```
+
+To enable the **`+ Add to Inventory`**, **`Ignore`**, and **`Un-ignore`** buttons in the LAN portal:
+1. Copy `config/viewer_auth.example.env` to `config/viewer_auth.env` (`chmod 600`) and set a local `VIEWER_ACTION_PIN=...`.
+2. Restart `report-viewer` once if creating the file for the first time (`docker compose restart report-viewer`).
+3. Click **`+ Add to Inventory`** or **`Ignore`** on any unregistered device card while on home Wi-Fi — `homelab-scheduler` automatically picks up the new file on the next scan.
+
+---
+
 ## Adding Future Recurring Tasks
 
 1. Copy `jobs/_template/` to `jobs/<your-task>/` and add your script in `run.sh` (`chmod +x`).

@@ -55,9 +55,11 @@ audit_reports/
 docker/homelab-scheduler/data/
 docker/homelab-scheduler/skills/
 docker/homelab-scheduler/config/crontab
+docker/homelab-scheduler/config/inventory/
 docker/homelab-scheduler/config/device_inventory.yaml
 docker/homelab-scheduler/config/network_map.md
 docker/homelab-scheduler/config/notify.env
+docker/homelab-scheduler/config/viewer_auth.env
 *security-check*.html
 *network-map*.html
 *.nmap

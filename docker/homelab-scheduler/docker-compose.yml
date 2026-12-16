@@ -18,14 +18,14 @@ services:
       - LLM_BASE_URL=${LLM_BASE_URL:-http://127.0.0.1:8080}
       - CONTEXT_DIR=/app/context
       - SKILLS_DIR=/app/skills
-      - INVENTORY_PATH=/app/config/device_inventory.yaml
+      - INVENTORY_PATH=/app/config/inventory
       - PIHOLE_DB_PATH=/pihole/pihole-FTL.db
       - REPORTS_DIR=/data/reports
       - STATE_DIR=/data/state
       - NOTIFY_ENV_PATH=/app/config/notify.env
     volumes:
       - ./config/crontab:/app/config/crontab:ro
-      - ./config/device_inventory.yaml:/app/config/device_inventory.yaml:ro
+      - ./config/inventory:/app/config/inventory:ro
       - ./config/network_map.md:/app/context/network_map.md:ro
       - ./config/notify.env:/app/config/notify.env:ro
       - ${REPO_DIR}/AGENTS.md:/app/context/AGENTS.md:ro
@@ -36,7 +36,7 @@ services:
       - ./data/state:/data/state:rw
 
   # ----------------------------------------------------------------------------
-  # 2. LAN-Only Read-Only HTML Report Viewer (reachable ONLY on home Wi-Fi)
+  # 2. LAN-Only Report Viewer & Inventory Action API (reachable ONLY on home Wi-Fi)
   # ----------------------------------------------------------------------------
   report-viewer:
     build: .
@@ -62,7 +62,13 @@ services:
         "8090",
         "--directory",
         "/reports",
+        "--inventory-dir",
+        "/inventory",
+        "--auth-env",
+        "/app/config/viewer_auth.env",
       ]
     volumes:
       - ${REPO_DIR}/docker/homelab-scheduler/viewer:/app/viewer:ro
       - ./data/reports:/reports:ro
+      - ./config/inventory:/inventory:rw
+      - ./config/viewer_auth.env:/app/config/viewer_auth.env:ro

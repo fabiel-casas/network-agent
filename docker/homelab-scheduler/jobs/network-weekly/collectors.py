@@ -182,10 +182,72 @@ def _parse_scalar(raw: str) -> Any:
     return val
 
 
+def _parse_flat_yaml_file(path: Path) -> dict[str, Any]:
+    """Parse a flat single-record YAML file (1 file per device or ignored MAC)."""
+    rec: dict[str, Any] = {}
+    if not path.is_file():
+        return rec
+    for raw_line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#") or ":" not in stripped:
+            continue
+        k, v = stripped.split(":", 1)
+        rec[k.strip()] = _parse_scalar(v)
+    if rec.get("mac"):
+        rec["mac"] = normalize_mac(str(rec["mac"]))
+    return rec
+
+
 def parse_inventory_yaml(path: Path) -> dict[str, Any]:
-    """Dependency-free YAML parser for device_inventory.yaml."""
-    result: dict[str, Any] = {"network": {}, "devices": []}
+    """
+    Dependency-free inventory loader supporting BOTH:
+      1. Directory mode (source of truth on server):
+         - <dir>/network.yaml
+         - <dir>/devices/*.yaml   (1 file per registered device)
+         - <dir>/ignored/*.yaml   (1 file per ignored MAC)
+      2. Legacy single-file mode:
+         - device_inventory.yaml
+    """
+    result: dict[str, Any] = {"network": {}, "devices": [], "ignored": []}
     if not path.exists():
+        return result
+
+    if path.is_dir():
+        net_file = path / "network.yaml"
+        if net_file.is_file():
+            in_segments = False
+            for raw_line in net_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+                stripped = raw_line.strip()
+                if not stripped or stripped.startswith("#"):
+                    continue
+                if stripped == "network:":
+                    continue
+                if stripped.startswith("segments:"):
+                    result["network"]["segments"] = []
+                    in_segments = True
+                    continue
+                if in_segments and stripped.startswith("- "):
+                    result["network"].setdefault("segments", []).append(_parse_scalar(stripped[2:]))
+                    continue
+                if ":" in stripped:
+                    in_segments = False
+                    k, v = stripped.split(":", 1)
+                    result["network"][k.strip()] = _parse_scalar(v)
+
+        devices_dir = path / "devices"
+        if devices_dir.is_dir():
+            for df in sorted(devices_dir.glob("*.yaml")):
+                rec = _parse_flat_yaml_file(df)
+                if rec:
+                    rec.setdefault("name", df.stem)
+                    result["devices"].append(rec)
+
+        ignored_dir = path / "ignored"
+        if ignored_dir.is_dir():
+            for igf in sorted(ignored_dir.glob("*.yaml")):
+                rec = _parse_flat_yaml_file(igf)
+                if rec and rec.get("mac"):
+                    result["ignored"].append(rec)
         return result
 
     section: str | None = None
@@ -735,6 +797,12 @@ def reconcile_inventory(
     host_ports: dict[str, list[int]],
 ) -> dict[str, Any]:
     inv_devices = inventory.get("devices", [])
+    ignored_by_mac: dict[str, dict[str, Any]] = {}
+    for ig in inventory.get("ignored", []):
+        ig_mac = normalize_mac(str(ig.get("mac", "")))
+        if ig_mac:
+            ignored_by_mac[ig_mac] = ig
+
     by_mac: dict[str, dict[str, Any]] = {}
     by_ip: dict[str, dict[str, Any]] = {}
     for dev in inv_devices:
@@ -747,6 +815,7 @@ def reconcile_inventory(
 
     matched: list[dict[str, Any]] = []
     changed: list[dict[str, Any]] = []
+    ignored: list[dict[str, Any]] = []
     unknown: list[dict[str, Any]] = []
     seen_inv_names: set[str] = set()
 
@@ -792,6 +861,23 @@ def reconcile_inventory(
             else:
                 rec["status"] = "matched"
                 matched.append(rec)
+        elif mac and mac in ignored_by_mac:
+            ig = ignored_by_mac[mac]
+            ignored.append(
+                {
+                    "name": ig.get("name") or f"ignored-{ip.split('.')[-1]}",
+                    "display_name": ig.get("display_name") or ig.get("model") or "Ignored Device",
+                    "ip": ip,
+                    "mac": mac,
+                    "vendor": host.get("vendor", "Unknown"),
+                    "segment": "guest",
+                    "randomized_mac": host.get("randomized_mac", False),
+                    "open_ports": ports,
+                    "hostname": host.get("hostname", ""),
+                    "notes": ig.get("reason") or "Ignored by user",
+                    "status": "ignored",
+                }
+            )
         else:
             friendly, seg = infer_friendly_name(host, domains, ports)
             slug = re.sub(r"[^a-z0-9]+", "-", friendly.lower()).strip("-")[:28] or f"device-{ip.split('.')[-1]}"
@@ -847,6 +933,7 @@ def reconcile_inventory(
     return {
         "matched": matched,
         "changed": changed,
+        "ignored": ignored,
         "unknown": unknown,
         "offline_critical": offline_critical,
         "offline_non_critical": offline_non_critical,
@@ -855,9 +942,11 @@ def reconcile_inventory(
             "active_total": len(discovered_hosts),
             "matched": len(matched),
             "changed": len(changed),
+            "ignored": len(ignored),
             "unknown": len(unknown),
             "offline_critical": len(offline_critical),
             "inventory_total": len(inv_devices),
+            "ignored_total": len(ignored_by_mac),
         },
     }
 

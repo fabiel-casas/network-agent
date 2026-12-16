@@ -132,6 +132,22 @@ pre {
 .finding-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; font-size: 0.87rem; }
 .finding-grid strong { display: block; font-size: 0.76rem; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
 .pill { background: var(--surface-alt); border: 1px solid var(--border); padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; }
+.action-form {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px; margin: 10px 0; align-items: end;
+}
+.action-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.action-form input, .action-form select {
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 9px; font-size: 0.85rem;
+}
+.btn-primary { background: var(--ok-bg); color: var(--ok); border-color: rgba(34,197,94,0.45); }
+.btn-primary:hover { background: var(--ok); color: #052e16; border-color: var(--ok); }
+.btn-warn { background: var(--warning-bg); color: var(--warning); border-color: rgba(245,158,11,0.45); }
+.btn-warn:hover { background: var(--warning); color: #451a03; border-color: var(--warning); }
+.action-status { font-size: 0.82rem; margin-top: 8px; font-weight: 600; }
+.action-status.ok { color: var(--ok); }
+.action-status.err { color: var(--critical); }
 .muted { color: var(--muted); }
 .hidden { display: none !important; }
 footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.82rem; color: var(--muted); }
@@ -188,6 +204,165 @@ COMMON_JS = """
       });
     });
   });
+
+  // --- LAN-only interactive inventory buttons (active over http(s)://, graceful no-op over file://) ---
+  function getPin(forcePrompt) {
+    let pin = forcePrompt ? '' : (sessionStorage.getItem('homenet_action_pin') || '');
+    if (!pin) {
+      pin = window.prompt('Enter your local Home Server Action PIN (stored for this browser tab only):') || '';
+      if (pin) sessionStorage.setItem('homenet_action_pin', pin.trim());
+    }
+    return pin.trim();
+  }
+
+  async function postInventoryAction(endpoint, payload, statusEl) {
+    if (window.location.protocol === 'file:') {
+      if (statusEl) {
+        statusEl.textContent = 'Open this report via your LAN report viewer URL on home Wi-Fi to use one-click buttons.';
+        statusEl.className = 'action-status err';
+      }
+      return null;
+    }
+    let pin = getPin(false);
+    if (!pin) return null;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-HomeNet-Action': '1',
+            'X-HomeNet-Pin': pin,
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.status === 401 && attempt === 0) {
+          sessionStorage.removeItem('homenet_action_pin');
+          pin = getPin(true);
+          if (!pin) return null;
+          continue;
+        }
+        if (!resp.ok) {
+          if (statusEl) {
+            statusEl.textContent = data.error || ('Request failed (HTTP ' + resp.status + ')');
+            statusEl.className = 'action-status err';
+          }
+          return null;
+        }
+        return data;
+      } catch (e) {
+        if (statusEl) {
+          statusEl.textContent = 'Could not reach LAN report viewer API.';
+          statusEl.className = 'action-status err';
+        }
+        return null;
+      }
+    }
+    return null;
+  }
+
+  document.querySelectorAll('[data-device-action]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const action = btn.getAttribute('data-device-action');
+      const card = btn.closest('[data-device-card]');
+      if (!card) return;
+      const statusEl = card.querySelector('.action-status');
+      const mac = card.getAttribute('data-mac') || '';
+      const ip = card.getAttribute('data-ip') || '';
+      const vendor = card.getAttribute('data-vendor') || 'Unknown';
+      const randomized = card.getAttribute('data-randomized') === 'true';
+
+      if (action === 'add') {
+        const name = (card.querySelector('[data-field="name"]')?.value || '').trim();
+        const model = (card.querySelector('[data-field="model"]')?.value || '').trim();
+        const segment = (card.querySelector('[data-field="segment"]')?.value || 'trusted').trim();
+        const role = (card.querySelector('[data-field="role"]')?.value || 'device').trim();
+        const notes = (card.querySelector('[data-field="notes"]')?.value || '').trim();
+        const res = await postInventoryAction('/api/devices/add', {
+          name, model, mac, expected_ip: ip, segment, role, vendor, notes, randomized_mac: randomized
+        }, statusEl);
+        if (res) {
+          if (statusEl) {
+            statusEl.textContent = 'Added to server inventory (' + res.file + ') ✓ — will match automatically on next scan.';
+            statusEl.className = 'action-status ok';
+          }
+          card.querySelectorAll('button[data-device-action], input, select').forEach(el => { el.disabled = true; });
+        }
+      } else if (action === 'ignore') {
+        const displayName = (card.querySelector('[data-field="model"]')?.value || card.getAttribute('data-display') || 'Ignored Device').trim();
+        const reason = (card.querySelector('[data-field="notes"]')?.value || 'Ignored via LAN portal').trim();
+        const res = await postInventoryAction('/api/devices/ignore', {
+          mac, ip, display_name: displayName, reason
+        }, statusEl);
+        if (res) {
+          if (statusEl) {
+            statusEl.textContent = 'Ignored (' + res.file + ') ✓ — future weekly scans will not flag this MAC.';
+            statusEl.className = 'action-status ok';
+          }
+          card.querySelectorAll('button[data-device-action], input, select').forEach(el => { el.disabled = true; });
+        }
+      }
+    });
+  });
+
+  // --- Live Inventory & Ignored Manager on index.html ---
+  const invRoot = document.getElementById('liveInventoryPanel');
+  if (invRoot && window.location.protocol !== 'file:') {
+    async function loadLiveInventory() {
+      try {
+        const resp = await fetch('/api/inventory', { cache: 'no-store' });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        invRoot.classList.remove('hidden');
+        const devBody = document.getElementById('liveDevicesBody');
+        const igBody = document.getElementById('liveIgnoredBody');
+        const pinBanner = document.getElementById('pinConfigBanner');
+        if (pinBanner) {
+          pinBanner.classList.toggle('hidden', !!data.write_enabled);
+        }
+        if (devBody) {
+          devBody.innerHTML = (data.devices || []).map(d =>
+            '<tr>' +
+            '<td><strong>' + escapeHtml(d.model || d.name) + '</strong><br><span class="muted"><code>' + escapeHtml(d._file || '') + '</code></span></td>' +
+            '<td><code>' + escapeHtml(d.expected_ip || '') + '</code></td>' +
+            '<td><code>' + escapeHtml(d.mac || '') + '</code></td>' +
+            '<td>' + escapeHtml(d.segment || '') + '</td>' +
+            '<td>' + escapeHtml(d.notes || '') + '</td>' +
+            '</tr>'
+          ).join('') || '<tr><td colspan="5" class="muted">No device files found.</td></tr>';
+        }
+        if (igBody) {
+          igBody.innerHTML = (data.ignored || []).map(ig =>
+            '<tr>' +
+            '<td><strong>' + escapeHtml(ig.display_name || 'Ignored') + '</strong></td>' +
+            '<td><code>' + escapeHtml(ig.mac || '') + '</code></td>' +
+            '<td><code>' + escapeHtml(ig.last_ip || '') + '</code></td>' +
+            '<td>' + escapeHtml(ig.reason || '') + '</td>' +
+            '<td><button type="button" class="btn-warn" data-unignore-mac="' + escapeHtml(ig.mac || '') + '">Un-ignore</button></td>' +
+            '</tr>'
+          ).join('') || '<tr><td colspan="5" class="muted">No ignored devices.</td></tr>';
+
+          igBody.querySelectorAll('[data-unignore-mac]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              const mac = btn.getAttribute('data-unignore-mac');
+              const st = document.getElementById('liveInventoryStatus');
+              const res = await postInventoryAction('/api/devices/unignore', { mac }, st);
+              if (res) {
+                if (st) { st.textContent = 'Un-ignored ' + mac + ' ✓'; st.className = 'action-status ok'; }
+                loadLiveInventory();
+              }
+            });
+          });
+        }
+      } catch (e) {}
+    }
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    loadLiveInventory();
+  }
 })();
 </script>
 """
@@ -392,9 +567,10 @@ def render_audit_report_html(
         ("unknown", "UNKNOWN"),
         ("changed", "CHANGED"),
         ("matched", "MATCHED"),
+        ("ignored", "IGNORED"),
         ("offline_critical", "OFFLINE CRITICAL"),
     ):
-        for d in reconciliation[bucket]:
+        for d in reconciliation.get(bucket, []):
             ports = ", ".join(str(p) for p in d.get("open_ports", [])) or "None"
             mac_str = _esc(d.get("mac", "—"))
             if d.get("randomized_mac"):
@@ -416,36 +592,59 @@ def render_audit_report_html(
 
     yaml_cards: list[str] = []
     for idx, u in enumerate(reconciliation["unknown"], start=1):
-        mac_type_line = "\n    mac_type: randomized" if u.get("randomized_mac") else ""
+        mac_type_line = "\nmac_type: randomized" if u.get("randomized_mac") else ""
         domains_note = ", ".join(u.get("sample_domains", [])[:3]) or "none observed"
+        default_seg = u["segment"] if u["segment"] in {"trusted", "iot", "guest"} else "trusted"
         snippet = (
-            f"  - name: {u['name']}\n"
-            f'    mac: "{u["mac"]}"{mac_type_line}\n'
-            f'    expected_ip: "{u["ip"]}"\n'
-            f'    segment: {u["segment"] if u["segment"] != "unknown" else "trusted"}\n'
-            f"    role: device\n"
-            f'    vendor: "{u["vendor"]}"\n'
-            f'    model: "{u["display_name"]}"\n'
-            f"    critical: false\n"
-            f"    firmware_tracking: disabled\n"
-            f'    current_firmware: "unknown"\n'
-            f'    notes: "Auto-discovered; DNS clues: {domains_note}"'
+            f"name: {u['name']}\n"
+            f'mac: "{u["mac"]}"{mac_type_line}\n'
+            f'expected_ip: "{u["ip"]}"\n'
+            f"segment: {default_seg}\n"
+            f"role: device\n"
+            f'vendor: "{u["vendor"]}"\n'
+            f'model: "{u["display_name"]}"\n'
+            f"critical: false\n"
+            f"firmware_tracking: disabled\n"
+            f'current_firmware: "unknown"\n'
+            f'notes: "Auto-discovered; DNS clues: {domains_note}"'
+        )
+        seg_opts = "".join(
+            f'<option value="{s}"{" selected" if s == default_seg else ""}>{s}</option>'
+            for s in ("trusted", "iot", "guest")
+        )
+        role_opts = "".join(
+            f'<option value="{r}">{r}</option>'
+            for r in ("device", "mobile", "workstation", "smart-tv", "iot", "gaming", "media", "printer")
         )
         yaml_cards.append(
-            f'<div class="finding-card">'
+            f'<div class="finding-card" data-device-card data-mac="{_esc(u["mac"])}" '
+            f'data-ip="{_esc(u["ip"])}" data-vendor="{_esc(u["vendor"])}" '
+            f'data-display="{_esc(u["display_name"])}" '
+            f'data-randomized="{"true" if u.get("randomized_mac") else "false"}">'
             f'<div class="finding-header"><strong>{_esc(u["display_name"])}</strong> '
-            f'<code>{_esc(u["ip"])}</code> '
+            f'<code>{_esc(u["ip"])}</code> <code>{_esc(u["mac"])}</code> '
+            f'<button type="button" class="btn-primary" data-device-action="add">+ Add to Inventory</button> '
+            f'<button type="button" class="btn-warn" data-device-action="ignore">Ignore</button> '
             f'<button type="button" data-copy-target="yaml-{idx}">Copy YAML</button></div>'
-            f'<pre id="yaml-{idx}">{_esc(snippet)}</pre>'
+            f'<div class="action-form">'
+            f'<label>File Slug<input data-field="name" value="{_esc(u["name"])}" /></label>'
+            f'<label>Friendly Name<input data-field="model" value="{_esc(u["display_name"])}" /></label>'
+            f'<label>Segment<select data-field="segment">{seg_opts}</select></label>'
+            f'<label>Role<select data-field="role">{role_opts}</select></label>'
+            f'<label>Notes<input data-field="notes" value="DNS clues: {_esc(domains_note)}" /></label>'
+            f'</div>'
+            f'<div class="action-status"></div>'
+            f'<details><summary class="muted" style="cursor:pointer;font-size:0.82rem;">Preview per-device YAML file</summary>'
+            f'<pre id="yaml-{idx}">{_esc(snippet)}</pre></details>'
             f"</div>"
         )
 
     onboarding_section = (
-        f'<section class="card"><h2>Unregistered Device Onboarding Proposals (Read-Only Drafts)</h2>'
-        f'<p class="muted">Confirm ownership before pasting into <code>device_inventory.yaml</code>. No automatic edits were made.</p>'
+        f'<section class="card"><h2>Unregistered Device Actions (1-File-Per-Device Inventory)</h2>'
+        f'<p class="muted">Confirm ownership and click <strong>+ Add to Inventory</strong> or <strong>Ignore</strong> to save a dedicated YAML file directly on your home server (requires your local Action PIN).</p>'
         f'{"".join(yaml_cards)}</section>'
         if yaml_cards
-        else '<section class="card"><h2>Unregistered Device Onboarding</h2><p class="muted">All active LAN devices are accounted for in <code>device_inventory.yaml</code>.</p></section>'
+        else '<section class="card"><h2>Unregistered Device Actions</h2><p class="muted">All active LAN devices are accounted for in your home server inventory.</p></section>'
     )
 
     fw_rows = "".join(
@@ -517,6 +716,7 @@ def render_audit_report_html(
           <button type="button" data-filter="unknown">Unknown ({counts['unknown']})</button>
           <button type="button" data-filter="changed">Changed ({counts['changed']})</button>
           <button type="button" data-filter="matched">Matched ({counts['matched']})</button>
+          <button type="button" data-filter="ignored">Ignored ({counts.get('ignored', 0)})</button>
           <button type="button" data-filter="offline_critical">Critical Offline ({counts['offline_critical']})</button>
         </div>
         <input id="searchInput" class="search-input" type="search" placeholder="Search IP, MAC, name, port..." />
@@ -773,6 +973,25 @@ def render_dashboard_index_html(output_dir: Path, history: list[dict[str, Any]])
         <table>
           <thead><tr><th>Run Timestamp</th><th>Status</th><th>Inventory</th><th>Security</th><th>Open Reports</th></tr></thead>
           <tbody>{"".join(rows) or '<tr><td colspan="5" class="muted">No reports generated yet.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </section>
+    <section id="liveInventoryPanel" class="card hidden">
+      <h2>Home Server Inventory (Source of Truth — 1 File Per Device)</h2>
+      <p id="pinConfigBanner" class="muted hidden">Tip: Set <code>VIEWER_ACTION_PIN</code> in <code>config/viewer_auth.env</code> on your home server to enable one-click Add / Ignore / Un-ignore buttons.</p>
+      <div id="liveInventoryStatus" class="action-status"></div>
+      <h3>Registered Devices (<code>inventory/devices/*.yaml</code>)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Device / File</th><th>Expected IP</th><th>MAC</th><th>Segment</th><th>Notes</th></tr></thead>
+          <tbody id="liveDevicesBody"></tbody>
+        </table>
+      </div>
+      <h3 style="margin-top:20px;">Ignored Devices (<code>inventory/ignored/*.yaml</code>)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Device</th><th>MAC</th><th>Last IP</th><th>Reason</th><th>Action</th></tr></thead>
+          <tbody id="liveIgnoredBody"></tbody>
         </table>
       </div>
     </section>

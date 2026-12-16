@@ -55,7 +55,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--inventory",
         type=Path,
-        default=Path(os.environ.get("INVENTORY_PATH", "/app/config/device_inventory.yaml")),
+        default=Path(os.environ.get("INVENTORY_PATH", "/app/config/inventory")),
     )
     parser.add_argument(
         "--pihole-db",
